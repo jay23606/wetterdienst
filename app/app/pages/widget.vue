@@ -150,8 +150,18 @@ watch([station, unitsAsked], ([s]) => {
 })
 
 onMounted(async () => {
-  if (stationId.value)
+  if (!stationId.value)
+    return
+  // the loading line stands in for the content while the first station lookup is under way, as it does for a Retry
+  pending.value = true
+  try {
     await loadStation(stationId.value)
+  }
+  finally {
+    // a station that was found has its values asked for by the watcher above, which holds the loading line until they are in
+    if (!station.value)
+      pending.value = false
+  }
 })
 </script>
 

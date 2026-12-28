@@ -786,6 +786,32 @@ describe('widget Page Retry', () => {
     await vi.waitFor(() => expect((wrapper.vm as any).pending).toBe(false))
   })
 
+  it('shows the loading line while the first station lookup is under way', async () => {
+    // the station endpoint of this describe holds its answer while the gate is set, and answers the station found
+    let open!: () => void
+    stations.down = false
+    stations.gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    onTestFinished(() => {
+      open()
+      stations.gate = null
+    })
+    globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ values: [] }), { status: 200 }))
+    const wrapper = await mountSuspended(WidgetPage, { route: '/widget?station=01001', attachTo: document.body })
+    onTestFinished(() => wrapper.unmount())
+    const vm = wrapper.vm as any
+    // the lookup is held: the page says it loads, and does not say there is nothing or show a failure
+    await vi.waitFor(() => expect(stations.asked).toBe(1))
+    await vi.waitFor(() => expect(wrapper.text()).toContain('Loading forecas'))
+    expect(vm.pending).toBe(true)
+    expect(wrapper.text()).not.toContain('No data available')
+    expect(retry(wrapper).exists()).toBe(false)
+    open()
+    await vi.waitFor(() => expect(vm.station?.station_id).toBe('01001'))
+    await vi.waitFor(() => expect(vm.pending).toBe(false))
+  })
+
   it('has none for a station that is not there: that is no failure to try again', async () => {
     stations.down = false
     stations.empty = true
